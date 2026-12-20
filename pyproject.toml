@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maildir-standby"
+version = "0.1.0"
+description = "Warm standby mail server for Maildir + Dovecot hosts: rolling full copy of recent mail, header stubs for older mail with the same IMAP UIDs, scripted failover and failback."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+dependencies = []
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Communications :: Email :: Post-Office :: IMAP",
+  "Topic :: System :: Systems Administration",
+]
+
+[project.scripts]
+msb-manifest = "maildir_standby.source.manifest:main"
+msb-headers = "maildir_standby.source.headers:main"
+msb-import = "maildir_standby.source.importer:main"
+msb-gate = "maildir_standby.source.gate:main"
+msb-view = "maildir_standby.source.view:main"
+msb-mirror = "maildir_standby.standby.mirror:main"
+msb-pushback = "maildir_standby.standby.pushback:main"
+msb-sync-config = "maildir_standby.standby.syncconfig:main"
+msb-ctl = "maildir_standby.ctl.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

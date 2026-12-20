@@ -1,0 +1,2 @@
+# on the SOURCE, in /root/.ssh/authorized_keys - one line:
+restrict,from="198.51.100.20",command="/usr/local/bin/msb-gate" ssh-ed25519 AAAA...replace... maildir-standby

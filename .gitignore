@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+/local/
+*.conf
+!examples/*.conf
+!packaging/*.conf
