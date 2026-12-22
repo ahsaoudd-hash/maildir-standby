@@ -1,5 +1,5 @@
-"""Generic adapter for any Dovecot + Maildir server (Postfix or Exim; iRedMail, ISPConfig, Plesk,
-hand-built servers...).
+"""Generic adapter for any Dovecot + Maildir server (Postfix or Exim, hand-built servers...).
+Panels with their own adapter (iRedMail, ISPConfig...) are better served by it.
 
 [adapter:dovecot]
 # how to find the mailboxes - either a path pattern ...

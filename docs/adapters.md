@@ -28,7 +28,9 @@ class MyPanelAdapter(Adapter):
         """Runs on the standby after each config copy: create system users, fix ownership..."""
 ```
 
-Register it in `adapters/load()` and add a test with a fake tree (see `tests/test_core.py`).
+If the panel keeps accounts in a database, set `exports_logins = True` and add `logins()`. It returns a finished `MailMap` (see `adapters/logins.py`, and `adapters/cyberpanel.py` for a short example). The standby then needs only plain Dovecot + Postfix.
+
+Register it in `adapters.ADAPTERS` and add a test with a fake tree (see `tests/test_core.py`).
 
 `view_paths()` defaults to every account path plus `sync_paths()`. Override it when one directory covers many accounts (Hestia exposes `/home/*/mail` rather than each mailbox).
 

@@ -1,0 +1,12 @@
+# Add to /etc/postfix/main.cf on the STANDBY (adapters that export logins)
+virtual_mailbox_domains = texthash:/var/lib/maildir-standby/logins/virtual_domains
+virtual_mailbox_maps = texthash:/var/lib/maildir-standby/logins/virtual_mailboxes
+virtual_alias_maps = texthash:/var/lib/maildir-standby/logins/virtual_aliases
+virtual_alias_domains =
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+recipient_delimiter = +
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_tls_auth_only = yes
+smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
+# mydestination must not contain any domain listed in virtual_domains

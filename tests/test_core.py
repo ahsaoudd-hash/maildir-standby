@@ -231,6 +231,9 @@ class PushbackTest(unittest.TestCase):
         open(d + "/dovecot-uidlist", "w").write("3 V1537285658 N84530 G9f\n1 :x\n")
         self.assertEqual(uidnext_of(d, 0), 84530)
         self.assertIsNone(uidnext_of(d, time.time() + 100))
+        with open(d + "/dovecot-uidlist", "a") as f:        # Dovecot appended new mail, header unchanged
+            f.write("84530 :a\n84531 W99 :b\n")
+        self.assertEqual(uidnext_of(d, 0), 84532)
         shutil.rmtree(d)
 
 

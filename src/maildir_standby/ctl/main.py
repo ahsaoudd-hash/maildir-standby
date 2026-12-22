@@ -107,10 +107,11 @@ class Ctl:
     def check(self):
         problems = []
         sd = self.cfg.state_dir
-        rc, out = self.on_standby("cd %s && cat mail.ok config.ok full.ok 2>/dev/null; test -e FAILOVER && echo F" % sd, 30)
+        rc, out = self.on_standby("cd %s && for f in mail.ok config.ok full.ok; do cat $f 2>/dev/null || printf 0; echo; done; "
+                                  "test -e FAILOVER && echo F" % sd, 30)
         vals = out.split()
         now = time.time()
-        if rc not in (0, 1) or len(vals) < 2:
+        if rc not in (0, 1) or len(vals) < 3 or "0" in vals[:2]:
             problems.append("standby unreachable or never synced")
         else:
             limits = (("mail mirror", 30), ("config sync", 30), ("full mirror", 180))

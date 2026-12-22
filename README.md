@@ -9,10 +9,9 @@ When the primary server goes down, the standby takes over IMAP, POP3, SMTP submi
 
 When the primary is back, everything received or sent on the standby is copied back. The copied mail gets UIDs that never clash with what clients saw during the outage.
 
-> **Status: alpha (0.1).**
-> - **The design has run in production** on a HestiaCP server with several hundred mailboxes, including a private failover test with Outlook.
-> - **This repository is a clean, panel-neutral rewrite of that code.** It has unit tests but has not yet run on a real server pair.
-> - **The `dovecot` adapter is untested on real servers.** Test it on a lab pair before you rely on it.
+[![tests](https://github.com/ahsaoudd-hash/maildir-standby/actions/workflows/tests.yml/badge.svg)](https://github.com/ahsaoudd-hash/maildir-standby/actions/workflows/tests.yml)
+
+**Version 1.0.** Every push runs a full cycle between two machines with real Dovecot, Postfix, OpenSSH and rsync: copy, stubs, failover, receiving and storing mail on the standby, failback. The test checks that no message is lost, duplicated or renumbered. The [Panels](#panels) table says what each adapter was tested with. Whatever you run, do the [drill](docs/install.md#6-drill-before-you-need-it) before you rely on it.
 
 ## Why not just ...
 
@@ -57,12 +56,21 @@ When the primary is back, everything received or sent on the standby is copied b
 
 The mirror, stub and pushback core only needs **Maildir (maildir++) + Dovecot**. Panel details live in adapters (`src/maildir_standby/adapters/`):
 
-| Adapter | Covers | Status |
+| Adapter | Covers | Tested |
 |---|---|---|
-| `hestia` | HestiaCP, VestaCP (Exim + Dovecot) | in production (original code) |
-| `dovecot` | Any Dovecot + Maildir server: a path pattern (`/var/vmail/{domain}/{local}/Maildir`), or `doveadm user '*'` for SQL, LDAP or passwd-file userdbs. Meant for iRedMail, ISPConfig, Plesk, plain Postfix or Exim | untested |
+| `hestia` | HestiaCP, VestaCP (Exim + Dovecot) | end-to-end test with its file layout; the design comes from a production HestiaCP server |
+| `dovecot` | Any Dovecot + Maildir server: a path pattern (`/var/vmail/{domain}/{local}/Maildir`), or `doveadm user '*'` for SQL, LDAP or passwd-file userdbs. Meant for hand-built Postfix or Exim servers | not tested end to end |
+| `iredmail` | iRedMail with MySQL/MariaDB or PostgreSQL | unit tests |
+| `ispconfig` | ISPConfig 3 | end-to-end test with its database tables and queries (Dovecot 2.3) |
+| `cyberpanel` | CyberPanel | unit tests |
+| `directadmin` | DirectAdmin | end-to-end test with its file layout (Dovecot 2.3 and 2.4) |
+| `cpanel` | cPanel & WHM, maildir accounts only | unit tests |
 
-**Not supported:** mdbox or sdbox storage, Courier IMAP, Cyrus. The design relies on file-per-message Maildir.
+The tests rebuild each panel's layout; the panels themselves are not installed. Reports from real panel servers are welcome.
+
+The last five export the panel's accounts, so the standby runs plain Dovecot + Postfix without the panel or its database. See [docs/panels.md](docs/panels.md).
+
+**Not supported:** Plesk and mailcow (reasons in [docs/panels.md](docs/panels.md)), mdbox or sdbox storage, Courier IMAP, Cyrus. The design relies on file-per-message Maildir.
 
 Writing an adapter means answering four questions: which accounts exist and where they are; which paths the standby may read; which config to copy; and what to prepare on the standby after copying. See [docs/adapters.md](docs/adapters.md).
 
@@ -71,6 +79,7 @@ Writing an adapter means answering four questions: which accounts exist and wher
 - **One SSH key from the standby, pinned to the source with a forced command** (`msb-gate`, plus `restrict` and `from=`). The key can:
   - read with rsync, but only inside `msb-view`, a tree of **read-only bind mounts** of mailboxes and mail config. Not `/`, not web files, not `/etc/shadow`.
   - list the manifest and send headers.
+  - read the account list with password hashes (`msb-logins`, panel adapters only).
   - import mail. The import only adds files, rejects any path outside a known mailbox, and never touches Trash or Junk.
 - Every gate call is logged to syslog with the tag `msb-gate`.
 - **The standby holds copies of password hashes and TLS keys.** Treat it like the primary: firewall it, patch it, encrypt its disk if it lives elsewhere.
@@ -78,7 +87,7 @@ Writing an adapter means answering four questions: which accounts exist and wher
 ## Requirements
 
 - Linux, Python ≥ 3.8 (standard library only), rsync with `rrsync` (Ubuntu 24.04 and Debian 12 ship it as `/usr/bin/rrsync`; elsewhere set `MSB_RRSYNC`), OpenSSH. Both servers need root.
-- Standby: the same Dovecot major version and the same MTA family as the source. Disk for N days of full mail plus about 10 KB per older message (stubs).
+- Standby: the same Dovecot major version as the source, and the same MTA family (adapters that export logins always use Postfix). Disk for N days of full mail plus about 10 KB per older message (stubs).
 - In `/etc/dovecot/conf.d/99-maildir-standby.conf` on the standby: `maildir_broken_filename_sizes = yes`. Stubs are smaller than the `S=` size in their names.
 
 ## Install (outline)

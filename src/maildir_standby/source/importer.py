@@ -14,7 +14,7 @@ import tarfile
 
 from ..adapters import load
 from ..config import Config
-from ..maildir import base_name
+from ..maildir import base_name, utf7_decode
 from .paths import PathGuard
 
 MAX_MEMBERS = 200000
@@ -35,6 +35,32 @@ def _already_there(box, base):
         except OSError:
             continue
     return False
+
+
+def _create_account(path, owner):
+    """The mailbox got its first mail on the standby: create it here with the owner the adapter gives."""
+    uid, gid = owner
+    if not uid:
+        raise OSError("mailbox does not exist and its owner is unknown")
+    missing = []
+    while not os.path.isdir(path):
+        missing.append(path)
+        path = os.path.dirname(path)
+    for d in reversed(missing):
+        os.mkdir(d, 0o700)
+        if os.name != "nt" and os.geteuid() == 0:
+            os.chown(d, uid, gid)
+
+
+def mailbox_name(folder, listed):
+    """Dovecot's name of a maildir++ folder dir. listed = `doveadm mailbox list` output: the separator and
+    prefix differ per panel ('Sent/2024' or 'INBOX.Sent.2024')."""
+    name = utf7_decode(folder[1:])
+    for n in listed:
+        flat = n.replace("/", ".")
+        if flat == name or flat == "INBOX." + name:
+            return n
+    return name.replace(".", "/")
 
 
 def _ensure_box(account_dir, folder):
@@ -76,6 +102,7 @@ class Importer:
         self.guard = PathGuard(accounts, cfg.skip_folders)
         self.max_size = cfg.getint("source", "max_import_size_mb") * 1024 * 1024
         self.dry_doveadm = dry_doveadm
+        self.listed = {}
         self.seen = {"imported": 0, "exists": 0, "bad path": 0, "uidnext": 0}
 
     def store(self, tf, m, box, sub, fname):
@@ -109,11 +136,17 @@ class Importer:
         data = tf.extractfile(m).read(32).strip()
         if not data.isdigit() or not 0 < int(data) < 2 ** 31:
             return "bad path"
-        mailbox = folder[1:].replace(".", "/") if folder else "INBOX"
         self.seen["uidnext"] += 1
         if self.dry_doveadm:
             return None
         extra = self.adapter.doveadm_options(acc) if self.adapter else []
+        mailbox = "INBOX"
+        if folder:
+            if acc.email not in self.listed:
+                p = subprocess.run(["doveadm"] + extra + ["mailbox", "list", "-u", acc.email],
+                                   capture_output=True, text=True, encoding="utf-8")
+                self.listed[acc.email] = p.stdout.splitlines()
+            mailbox = mailbox_name(folder, self.listed[acc.email])
         r = subprocess.run(["doveadm"] + extra + ["mailbox", "update", "-u", acc.email, "--min-next-uid",
                             data.decode(), mailbox], capture_output=True, text=True)
         if r.returncode != 0:
@@ -134,6 +167,8 @@ class Importer:
             return "bad path"
         acc, folder, sub, fname = hit
         try:
+            if not os.path.isdir(acc.path) and self.adapter and self.adapter.exports_logins:
+                _create_account(acc.path, self.adapter.owner(acc.path))
             return self.store(tf, m, _ensure_box(acc.path, folder), sub, fname)
         except OSError as e:
             print("msb-import: %s: %s" % (path, e), file=sys.stderr)

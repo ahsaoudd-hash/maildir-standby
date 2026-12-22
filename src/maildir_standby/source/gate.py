@@ -2,10 +2,11 @@
 
   restrict,command="/usr/local/bin/msb-gate",from="<standby public IP>" ssh-ed25519 AAAA... maildir-standby
 
-Allowed: rsync READ-ONLY inside the view (see msb-view), msb-manifest, msb-headers, msb-paths, msb-import (adds
+Allowed: rsync READ-ONLY inside the view (see msb-view), msb-manifest, msb-headers, msb-paths, msb-logins, msb-import (adds
 mail after a failback; never overwrites or deletes), msb-ping. Everything else is refused.
 Every call is logged to syslog with the tag msb-gate.
 """
+import json
 import os
 import re
 import subprocess
@@ -49,6 +50,10 @@ def main():
                 print(("+D " if os.path.isdir(real) else "+F ") + p)
         for p in ad.sync_excludes() + cfg.getlist("sync", "exclude"):
             print("-" + p)
+        return 0
+    if c == "msb-logins":
+        from ..adapters import load
+        json.dump(load(cfg).logins().as_dict(), sys.stdout)
         return 0
     if c == "msb-ping":
         print("pong")

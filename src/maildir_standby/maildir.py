@@ -1,5 +1,7 @@
 """Maildir helpers shared by both sides."""
+import base64
 import os
+import re
 import time
 
 STUB_MODE = 0o400            # stubs are the only message files with this exact mode
@@ -33,6 +35,19 @@ def msg_key(path):
 
 def is_msg_path(p):
     return "/cur/" in p or "/new/" in p
+
+
+def utf7_decode(name):
+    """Folder names on disk are modified UTF-7 (RFC 3501); doveadm takes and prints UTF-8."""
+    def part(m):
+        if not m.group(1):
+            return "&"
+        b = m.group(1).replace(",", "/")
+        return base64.b64decode(b + "=" * (-len(b) % 4)).decode("utf-16-be")
+    try:
+        return re.sub(r"&([^-]*)-", part, name)
+    except ValueError:
+        return name
 
 
 def is_skipped(folder_name, skip):

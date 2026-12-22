@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maildir-standby"
-version = "0.1.0"
+version = "1.0.0"
 description = "Warm standby mail server for Maildir + Dovecot hosts: rolling full copy of recent mail, header stubs for older mail with the same IMAP UIDs, scripted failover and failback."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.8"
 dependencies = []
 classifiers = [
+  "Development Status :: 5 - Production/Stable",
   "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX :: Linux",
   "Topic :: Communications :: Email :: Post-Office :: IMAP",

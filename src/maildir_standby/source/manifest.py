@@ -56,12 +56,17 @@ def main(argv=None):
     since = time.time() - cfg.days * 86400
     skip = cfg.skip_folders
     w = sys.stdout.write
-    for acc in load(cfg).accounts():
+    adapter = load(cfg)
+    for acc in adapter.accounts():
         if only and acc.email.lower() != only:
             continue
         try:
             st = os.stat(acc.path)
         except OSError:
+            # a new mailbox without mail: the standby must know it, or its mail is lost at failback
+            uid, gid = adapter.owner(acc.path) if adapter.exports_logins else (0, 0)
+            if uid:
+                w("A\t%s\t%s\t%d\t%d\n" % (acc.path, acc.email, uid, gid))
             continue
         w("A\t%s\t%s\t%d\t%d\n" % (acc.path, acc.email, st.st_uid, st.st_gid))
         for box in boxes_of(acc.path, skip):

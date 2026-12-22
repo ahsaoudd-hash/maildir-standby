@@ -25,14 +25,17 @@ def uidnext_of(box, since):
     try:
         if os.stat(p).st_mtime < since:
             return None
-        with open(p) as f:
-            head = f.readline().split()
+        with open(p, encoding="utf-8", errors="replace") as f:
+            head = f.readline().split()           # "3 V<uidvalidity> N<nextuid> G<guid>"
+            n = max([int(t[1:]) for t in head[1:] if t.startswith("N") and t[1:].isdigit()] or [0])
+            # Dovecot appends "<uid> ... :<file>" lines for new mail and leaves the header's N behind
+            for line in f:
+                uid = line.split(" ", 1)[0]
+                if uid.isdigit() and int(uid) >= n:
+                    n = int(uid) + 1
     except OSError:
         return None
-    for tok in head[1:]:                          # "3 V<uidvalidity> N<nextuid> G<guid>"
-        if tok.startswith("N") and tok[1:].isdigit():
-            return int(tok[1:])
-    return None
+    return n or None
 
 
 def collect(cfg, since):

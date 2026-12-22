@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stand-in for systemd inside the lab containers: systemctl start|reload-or-restart|is-active SERVICE...
+action=$1; shift
+for s in "$@"; do
+  case "$s:$action" in
+    dovecot:is-active) doveadm who >/dev/null 2>&1 || exit 3; echo active ;;
+    dovecot:*) doveadm reload 2>/dev/null || dovecot </dev/null >/dev/null 2>&1 || exit 1 ;;
+    postfix:is-active) postfix status 2>/dev/null || exit 3; echo active ;;
+    postfix:*) postfix reload 2>/dev/null || postfix start </dev/null >/dev/null 2>&1 || exit 1 ;;
+    *) echo "unknown service $s" >&2; exit 1 ;;
+  esac
+done

@@ -4,6 +4,7 @@ so the standby accepts the same logins and serves the same domains. Safe to run 
 The source decides WHAT is copied (gate command msb-paths = adapter paths + [sync] extra_paths).
 Files whose name contains 'maildir-standby' are standby-local overrides: never overwritten or deleted.
 After the copy the adapter prepares the standby (e.g. Hestia: recreate system users with the same uids),
+login files are written for adapters that export logins (see standby/logins.py),
 then [sync] post_commands run (validate + reload). Skipped while the FAILOVER flag exists.
 
 usage: msb-sync-config [--dry]
@@ -17,6 +18,7 @@ import time
 from ..adapters import load
 from ..config import Config
 from ..maildir import log as _log
+from . import logins
 
 DEFAULT_POST = "doveconf -n >/dev/null && systemctl reload-or-restart dovecot"
 
@@ -66,10 +68,17 @@ def main(argv=None):
         if p.returncode not in (0, 23, 24):
             failed += 1
             log("config sync: %s rc=%d %s" % (src, p.returncode, p.stderr.strip()[:200]))
+    adapter = load(cfg)
+    if adapter.exports_logins:
+        try:
+            log("logins: " + logins.sync(cfg, dry))
+        except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as e:
+            failed += 1
+            log("config sync: logins kept as they were: %s" % e)
     if dry:
         print("dry run: %d paths, %d failed" % (len(paths), failed))
         return 0
-    load(cfg).prepare_standby(st, log)
+    adapter.prepare_standby(st, log)
     posts = cfg.getlist("sync", "post_commands", sep="\n") or [DEFAULT_POST]
     for cmd in posts:
         p = subprocess.run(cmd, shell=True, capture_output=True, text=True)
