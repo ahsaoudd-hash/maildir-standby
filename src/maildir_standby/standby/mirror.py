@@ -20,7 +20,7 @@ import threading
 import time
 
 from ..config import Config
-from ..maildir import STUB_MODE, is_msg_path, is_skipped, log as _log, msg_key
+from ..maildir import STUB_MODE, is_msg_path, is_skipped, log as _log, message_header, msg_key
 
 DROP = (b"content-type:", b"content-transfer-encoding:", b"content-disposition:")
 
@@ -158,14 +158,7 @@ class Mirror:
 
     def convert_to_stub(self, path):
         st = os.stat(path)
-        with open(path, "rb") as f:
-            head = f.read(65536)
-        for sep in (b"\r\n\r\n", b"\n\n"):
-            i = head.find(sep)
-            if i >= 0:
-                head = head[:i + len(sep)]
-                break
-        return self.make_stub(path, head, st.st_mtime)
+        return self.make_stub(path, message_header(path), st.st_mtime)
 
     def scan_local(self):
         """path -> (is_stub, mtime) for every local message file in the known accounts."""

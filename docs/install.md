@@ -7,13 +7,17 @@ These steps use the names *source* (the primary mail server) and *standby*. The 
 - **Network.** Pick how traffic reaches the standby during a failover: DNS records moved (`cloudflare` step or a `command` step for your provider), DNAT on a host in front of it (`nat` step), or a mail gateway or relay that switches its transport (`pmg` step).
 - **MX.** If your MX points straight at the source, add the standby as a lower-priority MX, or move MX in the DNS step. With a filtering gateway in front, only its transport moves.
 - **Outgoing mail.** The standby's IP must be allowed to send. Copy the source's smarthost or relay config (it comes with the config sync), or check that the standby's IP is in SPF.
+- **Block lists.** If the MTA config uses DNS block lists, the standby needs a resolver that they answer. Spamhaus answers public resolvers (1.1.1.1, 8.8.8.8) with `127.255.255.254`, and Hestia's Exim takes that as "listed" and rejects all incoming mail. Test: `getent hosts 2.0.0.127.zen.spamhaus.org` must not print `127.255.255.x`. If a gateway delivers to the standby, whitelist its address.
 - **Disk.** You need N days of full mail plus about 10 KB per older message.
 
 ## 1. Both machines
 
 ```sh
-apt install rsync python3            # Debian/Ubuntu; rsync provides /usr/bin/rrsync
-git clone <repo> /opt/maildir-standby && pip install /opt/maildir-standby
+apt install git rsync python3 python3-pip   # Debian/Ubuntu; rsync provides /usr/bin/rrsync
+git clone <repo> /opt/maildir-standby
+pip install /opt/maildir-standby
+# "externally-managed-environment" (Debian 12+, Ubuntu 23.04+)? There is nothing to clash with, no dependencies:
+pip install --break-system-packages /opt/maildir-standby
 mkdir -p /etc/maildir-standby && chmod 700 /etc/maildir-standby
 cp /opt/maildir-standby/examples/standby.conf /etc/maildir-standby/standby.conf   # edit it
 ```

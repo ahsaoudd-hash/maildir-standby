@@ -41,8 +41,9 @@ class Services(Step):
 
     def up(self, dry):
         svcs = self.o.get("services", "dovecot postfix")
-        cmd = "date +%%s > %s/FAILOVER && systemctl start %s && systemctl is-active %s" % (
-            self.ctl.cfg.state_dir, svcs, svcs)
+        # a failed raise must not stop a failover: its message shows in the output
+        cmd = "date +%%s > %s/FAILOVER && { %s || echo 'UIDs not raised'; } && systemctl start %s && systemctl is-active %s" % (
+            self.ctl.cfg.state_dir, self.ctl.bin("msb-raise-uids"), svcs, svcs)
         if dry:
             return True, "would run on standby: " + cmd
         rc, out = self.ctl.on_standby(cmd)

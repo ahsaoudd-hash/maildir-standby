@@ -11,7 +11,7 @@ import tarfile
 
 from ..adapters import load
 from ..config import Config
-from ..maildir import read_header
+from ..maildir import message_header
 from .paths import PathGuard
 
 MAX_PATHS = 100000
@@ -36,8 +36,7 @@ def main():
                     if not stat.S_ISREG(st.st_mode):
                         bad += 1
                         continue
-                    with open(path, "rb") as f:
-                        data = read_header(f)
+                    data = message_header(path)
                 except OSError:
                     gone += 1
                     continue

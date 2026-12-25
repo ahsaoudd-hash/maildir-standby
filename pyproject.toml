@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maildir-standby"
-version = "1.0.0"
+version = "1.0.1"
 description = "Warm standby mail server for Maildir + Dovecot hosts: rolling full copy of recent mail, header stubs for older mail with the same IMAP UIDs, scripted failover and failback."
 readme = "README.md"
 license = { text = "MIT" }
@@ -26,6 +26,7 @@ msb-gate = "maildir_standby.source.gate:main"
 msb-view = "maildir_standby.source.view:main"
 msb-mirror = "maildir_standby.standby.mirror:main"
 msb-pushback = "maildir_standby.standby.pushback:main"
+msb-raise-uids = "maildir_standby.standby.raiseuids:main"
 msb-sync-config = "maildir_standby.standby.syncconfig:main"
 msb-ctl = "maildir_standby.ctl.main:main"
 

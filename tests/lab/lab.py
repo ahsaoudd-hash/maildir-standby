@@ -102,6 +102,15 @@ def listing(box, user="info@example.com"):
 
 
 def dovecot_source():
+    """Standalone panels: the source also stores mail compressed, as CyberPanel does."""
+    if not STANDALONE:
+        return dovecot_logins()
+    if V24:
+        return "mail_plugins {\n  mail_compress = yes\n}\nmail_compress_write_method = gz\n" + dovecot_logins()
+    return "mail_plugins = zlib\nplugin {\n  zlib_save = gz\n}\n" + dovecot_logins()
+
+
+def dovecot_logins():
     if V24:
         sh(SRC, "sed 's/^\\([a-z]*\\):/\\1@example.com:{CRYPT}/' /etc/virtual/example.com/passwd > /etc/dovecot/lab-users")
         pwfile = "passwd-file {\n  passwd_file_path = /etc/dovecot/lab-users\n}\n"
@@ -167,8 +176,8 @@ def setup_accounts(pw_hash):
 def seed_mail():
     now = int(time.time())
     py = r'''
-import os, sys, time
-root, uid, now = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+import gzip, os, sys, time
+root, uid, now, pack = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] == "gz"
 for folder in ("", "/.Sent", "/.&BkUGRAZBBicGKg-", "/.Trash"):
     for sub in ("cur", "new", "tmp"): os.makedirs(root + folder + "/" + sub, exist_ok=True)
     if folder: open(root + folder + "/maildirfolder", "w").close()
@@ -177,6 +186,7 @@ def msg(folder, days, n):
     data = ("From: a@other.org\r\nSubject: %s day%d n%d\r\nContent-Type: text/plain\r\n\r\n" % (folder or "inbox", days, n)
             + "FULL BODY line\r\n" * 50).encode()
     p = "%s%s/cur/%d.M%dP1.lab,S=%d:2,S" % (root, folder, t, n, len(data))
+    if pack and n % 2: data = gzip.compress(data)       # like Dovecot's zlib plugin: S= is the plain size
     open(p, "wb").write(data); os.utime(p, (t, t))
 for i in range(5): msg("", 60 + i, i); msg("", 1 + i, 10 + i)
 msg("/.Sent", 50, 1); msg("/.Sent", 2, 2); msg("/.&BkUGRAZBBicGKg-", 3, 1); msg("/.Trash", 1, 1)
@@ -184,7 +194,8 @@ msg("/.Sent", 50, 1); msg("/.Sent", 2, 2); msg("/.&BkUGRAZBBicGKg-", 3, 1); msg(
     put(SRC, "/root/seed.py", py)
     root = MAILDIR % "info"
     top = {"directadmin": "/home/fred/imap", "ispconfig": "/var/vmail/example.com", "hestia": "/home/web1/mail"}[PANEL]
-    sh(SRC, "python3 /root/seed.py %s %d %d && chown -R %d:%d %s" % (root, UID, now, UID, UID, top))
+    sh(SRC, "python3 /root/seed.py %s %d %d %s && chown -R %d:%d %s"
+       % (root, UID, now, "gz" if STANDALONE else "plain", UID, UID, top))
 
 
 def conf(box):
@@ -278,6 +289,9 @@ def main():
     b_old, b_new = (client(STB, "body", user="info@example.com", uid=u).stdout for u in (old, new))
     check("FULL BODY" in b_new, "recent mail is complete")
     check("FULL BODY" not in b_old and "older than 30 days" in b_old, "old mail is a readable stub", b_old)
+    bodies = [client(STB, "body", user="info@example.com", uid=u).stdout for u in inbox]
+    check(sum("FULL BODY" in b for b in bodies) == 5 and all("From: a@other.org" in b for b in bodies),
+          "every message is readable, compressed ones too", bodies)
     check(client(STB, "list", ok=False, user="info@example.com", pw="wrong").returncode != 0, "a wrong password is refused")
     if STANDALONE:
         check(client(STB, "list", ok=False, user="off@example.com").returncode != 0, "a disabled account cannot log in")
@@ -292,6 +306,10 @@ def main():
     r = sh(STB, "msb-ctl check", ok=False)
     check(r.returncode == 0, "msb-ctl check is clean", r.stdout + r.stderr)
 
+    # mail that reaches the source after the last mirror run: the standby never hears of its UIDs
+    for f in ["INBOX"] + [f for f in before if f != "INBOX" and "Trash" not in f]:
+        client(SRC, "append", user="info@example.com", folder=f, subject="after the last mirror")
+    before = listing(SRC)
     r = sh(STB, "msb-ctl failover", ok=False)
     check(r.returncode == 0 and "FAIL " not in r.stdout, "failover", r.stdout + r.stderr)
     check(sh(STB, "msb-ctl check", ok=False).returncode == 1, "msb-ctl check reports the failover")

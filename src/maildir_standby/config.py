@@ -29,6 +29,7 @@ DEFAULTS = {
         "mail_group": "",
         "parallel": "4",
         "stub_batch": "20000",
+        "uid_gap": "1000",
         "min_manifest_ratio": "0.7",
     },
     "sync": {

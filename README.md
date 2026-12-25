@@ -58,15 +58,15 @@ The mirror, stub and pushback core only needs **Maildir (maildir++) + Dovecot**.
 
 | Adapter | Covers | Tested |
 |---|---|---|
-| `hestia` | HestiaCP, VestaCP (Exim + Dovecot) | end-to-end test with its file layout; the design comes from a production HestiaCP server |
+| `hestia` | HestiaCP, VestaCP (Exim + Dovecot) | full drill with the real panel (Ubuntu 24.04, Dovecot 2.3); lab test on every push |
 | `dovecot` | Any Dovecot + Maildir server: a path pattern (`/var/vmail/{domain}/{local}/Maildir`), or `doveadm user '*'` for SQL, LDAP or passwd-file userdbs. Meant for hand-built Postfix or Exim servers | not tested end to end |
-| `iredmail` | iRedMail with MySQL/MariaDB or PostgreSQL | unit tests |
-| `ispconfig` | ISPConfig 3 | end-to-end test with its database tables and queries (Dovecot 2.3) |
-| `cyberpanel` | CyberPanel | unit tests |
+| `iredmail` | iRedMail with MySQL/MariaDB or PostgreSQL | full drill with the real panel (Ubuntu 24.04, Dovecot 2.3), MariaDB backend; PostgreSQL has unit tests only |
+| `ispconfig` | ISPConfig 3 | full drill with the real panel (Ubuntu 24.04, Dovecot 2.3); lab test on every push |
+| `cyberpanel` | CyberPanel | full drill with the real panel (Ubuntu 24.04, Dovecot 2.3) |
 | `directadmin` | DirectAdmin | end-to-end test with its file layout (Dovecot 2.3 and 2.4) |
 | `cpanel` | cPanel & WHM, maildir accounts only | unit tests |
 
-The tests rebuild each panel's layout; the panels themselves are not installed. Reports from real panel servers are welcome.
+A full drill means: the panel installed with its own installer, accounts made with its own tools, about 2,100 test messages or more, then copy, failover, mail in and out on the standby, failback, and a comparison of every folder, UID and flag. DirectAdmin and cPanel need a licence, so only their file layout was rebuilt. All of this was test mail: do your own drill, and reports are welcome.
 
 The last five export the panel's accounts, so the standby runs plain Dovecot + Postfix without the panel or its database. See [docs/panels.md](docs/panels.md).
 

@@ -2,7 +2,7 @@
 
 Most panels keep accounts and password hashes in a database, or spread over per-user files. Copying `/etc/dovecot` to the standby is then not enough. These adapters **export logins** instead. The source sends one list (accounts, password hashes, domains, forwards) through the ssh gate, and the standby serves it with plain Dovecot + Postfix. The panel and its database are not needed on the standby.
 
-> The adapters follow the panels' published templates and documentation. `ispconfig` and `directadmin` pass a full failover and failback in the automated lab (`tests/lab`), which rebuilds the panel's tables or files. `iredmail`, `cyberpanel` and `cpanel` have unit tests only. None has run on a server with the panel installed yet, so do a drill first and please report the result.
+> `iredmail` (MariaDB), `ispconfig` and `cyberpanel` passed a full failover and failback against the real panel, installed on Ubuntu 24.04 with test accounts. `directadmin` passes the automated lab (`tests/lab`), which rebuilds its files. `cpanel` has unit tests only. Do a drill first and please report the result.
 
 | Adapter | Accounts come from | Mailboxes | Not covered |
 |---|---|---|---|
@@ -61,7 +61,9 @@ post_commands =
 services = postfix dovecot
 ```
 
-**Folder names.** Panels use different namespaces (`Sent` or `INBOX.Sent`). Set the same separator and prefix as the source, or clients see new folders during a failover. `doveconf -n | grep -A8 '^namespace'` on the source shows them.
+**Compressed mail.** CyberPanel stores messages compressed (Dovecot's zlib plugin), and other servers may be set up the same way. The templates in `packaging/standalone` let the standby read them. Stubs keep the original headers for gzip and bzip2; for zstd and LZ4 the stub of an old message has a placeholder subject, and recent mail is complete.
+
+**Folder names.** Panels use different namespaces (`Sent` or `INBOX.Sent`). Set the same separator and prefix as the source, or clients see new folders during a failover. `doveconf -n | grep -A8 '^namespace'` on the source shows them. Look for the block with `inbox = yes`; it may have no name. CyberPanel uses separator `.` and prefix `INBOX.`
 
 ## Safety
 

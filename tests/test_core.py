@@ -209,6 +209,17 @@ class MirrorPlanTest(unittest.TestCase):
         self.assertEqual(need, [b + "/cur/103.D:2,S"])
         self.assertEqual(delete, [b + "/cur/999.Z:2,S"])
 
+    def test_compressed_header(self):
+        import bz2
+        import gzip
+        from maildir_standby.maildir import NO_HEADER, message_header
+        p, plain = os.path.join(self.t.root, "m"), b"Subject: s\r\nTo: a\r\n\r\nBODY\r\n" * 9
+        for data, want in ((plain, plain[:21]), (gzip.compress(plain), plain[:21]), (bz2.compress(plain), plain[:21]),
+                           (gzip.compress(plain)[:15], NO_HEADER), (b"\x28\xb5\x2f\xfdxx", NO_HEADER)):
+            with open(p, "wb") as f:
+                f.write(data)
+            self.assertEqual(message_header(p), want)
+
     def test_stub(self):
         from maildir_standby.standby.mirror import Mirror
         m = Mirror(self.cfg)
@@ -234,6 +245,25 @@ class PushbackTest(unittest.TestCase):
         with open(d + "/dovecot-uidlist", "a") as f:        # Dovecot appended new mail, header unchanged
             f.write("84530 :a\n84531 W99 :b\n")
         self.assertEqual(uidnext_of(d, 0), 84532)
+        shutil.rmtree(d)
+
+
+class RaiseUidsTest(unittest.TestCase):
+    def test_gap(self):
+        from maildir_standby.standby.pushback import uidnext_of
+        from maildir_standby.standby.raiseuids import raise_box
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "dovecot-uidlist")
+        self.assertFalse(raise_box(d, 1000))                                # no uidlist
+        with open(p, "wb") as f:
+            f.write(b"3 V1 N10 Gabc\n9 :a\n12 :b\n")                       # the header is behind the lines
+        open(os.path.join(d, "dovecot.index.log"), "w").close()
+        start = time.time() - 0.5
+        self.assertTrue(raise_box(d, 1000))
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), b"3 V1 N1013 Gabc\n9 :a\n12 :b\n")
+        self.assertEqual(sorted(os.listdir(d)), ["dovecot-uidlist"])
+        self.assertIsNone(uidnext_of(d, start))                             # not reported as used
         shutil.rmtree(d)
 
 

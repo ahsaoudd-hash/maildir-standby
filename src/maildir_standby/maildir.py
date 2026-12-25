@@ -1,13 +1,19 @@
 """Maildir helpers shared by both sides."""
 import base64
+import bz2
+import gzip
 import os
 import re
 import time
+import zlib
 
 STUB_MODE = 0o400            # stubs are the only message files with this exact mode
 SMALL_FILES = ("maildirfolder", "subscriptions", "dovecot-keywords", "dovecot-uidlist")
 HEADER_SEPS = (b"\r\n\r\n", b"\n\n")
 MAX_HEADER = 65536
+# Dovecot's zlib / mail_compress plugin stores whole messages compressed; it detects them by these bytes too
+PACKED = ((b"\x1f\x8b", gzip.open), (b"BZh", bz2.open), (b"\x28\xb5\x2f\xfd", None), (b"Dovecot-LZ4", None))
+NO_HEADER = b"Subject: (old message, compressed on the main server)\n\n"
 
 
 def log(cfg, msg):
@@ -73,6 +79,24 @@ def read_header(f):
     data = f.read(MAX_HEADER)
     ends = [data.find(s) + len(s) for s in HEADER_SEPS if data.find(s) >= 0]
     return data[:min(ends)] if ends else data
+
+
+def message_header(path):
+    """The header of a message file, also when the file is compressed (gz, bz2). For other compressions
+    and damaged files a placeholder: the message must still exist on the standby to keep its UID."""
+    with open(path, "rb") as f:
+        magic = f.read(16)
+        f.seek(0)
+        for start, opener in PACKED:
+            if magic.startswith(start):
+                if opener is None:
+                    return NO_HEADER
+                try:
+                    with opener(f, "rb") as z:
+                        return read_header(z)
+                except (OSError, EOFError, zlib.error):
+                    return NO_HEADER
+        return read_header(f)
 
 
 def saved_before(name, since):

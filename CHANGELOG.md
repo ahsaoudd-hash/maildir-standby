@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1 - 2026-12-25
+
+Tested against real HestiaCP, iRedMail, ISPConfig and CyberPanel servers. That found these faults.
+
+### Fixed
+- **Hestia: nobody could send through the standby.** Exim could not read the TLS key, because `Debian-exim` was not in group `mail`. The adapter now adds it.
+- **A failover could reuse UIDs.** Mail that reached the source after the last mirror run already had UIDs that the standby did not know, so it gave them out again. `msb-ctl failover` now leaves a gap (`msb-raise-uids`, `[standby] uid_gap`).
+- **Compressed mail was unreadable on the standby.** CyberPanel stores messages with Dovecot's zlib plugin. Their stubs lost the headers, and the standalone Dovecot templates could not open recent ones. **If you use a template from `packaging/standalone`, copy it again.** Existing stubs of compressed mail must be rebuilt: delete them (mode 0400) on the standby and run `msb-mirror --full`.
+- Install guide: block lists and public DNS resolvers.
+- Install guide: `pip install` on Debian 12+ and Ubuntu 23.04+.
+
 ## 1.0.0 - 2026-12-22
 
 ### Added

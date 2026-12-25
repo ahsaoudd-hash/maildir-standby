@@ -89,6 +89,11 @@ class HestiaAdapter(Adapter):
             for d in (home + "/mail", home + "/sieve"):
                 os.makedirs(d, exist_ok=True)
                 os.chown(d, int(uid), int(gid))
+        # Hestia's installer puts both daemons in group mail: TLS keys and passwd files are readable by it only.
+        # Without this Exim offers STARTTLS but fails it, and nobody can send through the standby.
+        for daemon in ("Debian-exim", "dovecot"):
+            if exists("passwd", daemon):
+                subprocess.run(["usermod", "-aG", "mail", daemon], check=False)
         with open(os.path.join(state_dir, "users"), "w") as f:
             for u in users:
                 f.write(":".join(u) + "\n")
